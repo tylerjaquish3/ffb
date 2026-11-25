@@ -1,3 +1,88 @@
+Jets NYJ - DEF 
+$0 Waiver
+Everett
+Nov 19, 3:54 am
+-------------------------------------
+Samaje Perine Cin - RB 
+$0 Waiver
+Justin
+Nov 18, 4:05 am
+-------------------------------------
+Kenny Gainwell TB - RB 
+$0 Waiver
+Justin
+Nov 18, 4:05 am
+-------------------------------------
+Chargers LAC - DEF 
+$0 Waiver
+Cameron
+Nov 18, 4:05 am
+-------------------------------------
+Colts Ind - DEF 
+$0 Waiver
+Everett
+Nov 18, 4:05 am
+-------------------------------------
+Joey Slye Ten - K 
+$0 Waiver
+Ben
+Nov 18, 4:05 am
+-------------------------------------
+Ryan Flournoy Dal - WR 
+$2 Waiver
+Cole
+Nov 18, 4:05 am
+-------------------------------------
+Cairo Santos Chi - K 
+$2 Waiver
+Cameron
+Nov 18, 4:05 am
+-------------------------------------
+Xavier Hutchinson Hou - WR 
+$3 Waiver
+Tyler
+Nov 18, 4:05 am
+-------------------------------------
+Mark Andrews Bal - TE 
+$3 Waiver
+Gavin
+Nov 18, 4:05 am
+-------------------------------------
+Dohnte Meyers Cin - WR 
+$6 Waiver
+Cameron
+Nov 18, 4:05 am
+-------------------------------------
+Lions Det - DEF 
+$9 Waiver
+Tyler
+Nov 18, 4:05 am
+-------------------------------------
+Kyle McCord Mia - QB 
+$10 Waiver
+Ben
+Nov 18, 4:05 am
+-------------------------------------
+Joe Milton Phi - QB 
+$10 Waiver
+Ben
+Nov 18, 4:05 am
+-------------------------------------
+Rico Dowdle Pit - RB 
+$15 Waiver
+Matt
+Nov 18, 4:05 am
+-------------------------------------
+Malik Washington Mia - WR 
+$20 Waiver
+Ben
+Nov 18, 4:05 am
+-------------------------------------
+Emmett Johnson KC - RB 
+$51 Waiver
+Andy
+Nov 18, 4:05 am
+-------------------------------------
 Chiefs KC - DEF 
 $9 Waiver
 Andy
@@ -493,7 +578,7 @@ $0 Waiver
 Cole
 Sep 6, 3:11 am
 -------------------------------------
-Harrison Mevis Bal - K 
+Harrison Mevis LAR - K 
 $0 Waiver
 Matt
 Sep 2, 3:12 am

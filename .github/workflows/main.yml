@@ -2,7 +2,7 @@ on:
   push:
     branches:
       - master
-name: 🚀 Deploy website on push
+name: 🚀 Deploy to Lightsail on push
 jobs:
   web-deploy:
     name: 🎉 Deploy
@@ -50,10 +50,13 @@ jobs:
         sed -i "s|CKEDITOR_LICENSE_PLACEHOLDER|${CKEDITOR_LICENSE}|g" connections.php
         sed -i "s|DB_SYNC_TOKEN_PLACEHOLDER|${DB_SYNC_TOKEN}|g" connections.php
 
-    - name: 📂 Sync files
-      uses: SamKirkland/FTP-Deploy-Action@4.3.0
-      with:
-        server: panel.freehosting.com
-        username: ${{ secrets.ftp_username }}
-        password: ${{ secrets.ftp_password }}
-        server-dir: /public_html/
+    - name: 📂 Sync files to Lightsail
+      uses: easingthemes/ssh-deploy@v2.1.5
+      env:
+        SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_KEY }}
+        SOURCE: ""
+        REMOTE_HOST: ${{ secrets.EC2_SSH_HOST }}
+        REMOTE_USER: ${{ secrets.EC2_SSH_USER }}
+        TARGET: "/var/www/ffb"
+        EXCLUDE: ".git, .github, .claude, .vscode, suntown, scraper, docs, texts-Sept2026, visit_log.txt, parsing, .env.local, sync-db.sh"
+        ARGS: "-rlzvc --no-perms --no-owner --no-group"

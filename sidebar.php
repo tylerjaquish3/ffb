@@ -12,6 +12,12 @@ $currentPage = basename($_SERVER['PHP_SELF']);
                     <span data-i18n="nav.dash.main" class="menu-title">Dashboard</span>
                 </a>
             </li>
+            <li class="nav-item<?php if ($currentPage == 'trophy.php') echo ' active'; ?>">
+                <a href="/trophy.php">
+                    <i class="icon-trophy"></i>
+                    <span data-i18n="nav.dash.main" class="menu-title">Trophy</span>
+                </a>
+            </li>
             <li class="nav-item<?php if ($currentPage == 'constitution.php') echo ' active'; ?>">
                 <a href="/constitution.php">
                     <i class="icon-book"></i>
@@ -83,7 +89,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
             </li>
             <li class="nav-item<?php if ($currentPage == 'awards.php') echo ' active'; ?>">
                 <a href="/awards.php">
-                    <i class="icon-trophy"></i>
+                    <i class="icon-ribbon"></i>
                     <span data-i18n="nav.dash.main" class="menu-title">Awards</span>
                 </a>
             </li>

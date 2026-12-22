@@ -25,9 +25,11 @@ $managers = getManagers($conn);
 $summary = getSummaryRows($conn, $year);
 $defaultEffectiveWeek = getDefaultEffectiveWeek($conn, $year);
 $manualPoints = getManualPoints($conn, $year);
-$needsOverride = getPlayersNeedingOverride($conn, $year, $picks);
+$needsOverride = getPlayersNeedingOverride($conn, $year, $pickHistory);
 $weeksCompleted = getWeeksCompleted($conn, $year);
 $optimalPoints = (DRAFT_ORDER_GAME_TARGET / DRAFT_ORDER_GAME_WEEKS) * $weeksCompleted;
+
+$weeklyGrid = getWeeklyGrid($conn, $year, $managers, $pickHistory, $weeksCompleted);
 
 $pickedPlayers = array_flip(array_filter($picks));
 
@@ -133,30 +135,52 @@ $ordinals = ['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th'];
                 <div class="col-sm-12">
                     <div class="card">
                         <div class="card-header">
-                            <h4 class="card-title mb-0">Available Players</h4>
+                            <h4 class="card-title mb-0">Points by Week</h4>
                         </div>
-                        <div class="card-body p-0" style="direction: ltr; max-height:420px; overflow-y:auto;">
-                            <table class="table table-sm mb-0">
+                        <div class="card-body p-0" style="direction: ltr;">
+                            <div class="table-responsive">
+                            <table class="table table-sm table-bordered mb-0 text-center">
                                 <thead>
                                     <tr>
-                                        <th>Pick #</th>
-                                        <th>Player</th>
-                                        <th>Pos</th>
+                                        <th>Week</th>
+                                        <?php foreach ($managers as $m): ?>
+                                            <th><?php echo htmlspecialchars($m['name']); ?></th>
+                                        <?php endforeach; ?>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                <?php if (empty($availablePlayers)): ?>
-                                    <tr><td colspan="3" class="text-muted font-italic">No players available.</td></tr>
-                                <?php endif; ?>
-                                <?php foreach ($availablePlayers as $p): ?>
+                                <?php foreach ($weeklyGrid['weeks'] as $week => $cells): ?>
                                     <tr>
-                                        <td><?php echo (int)$p['overall_pick']; ?></td>
-                                        <td><?php echo htmlspecialchars($p['player']); ?></td>
-                                        <td><?php echo htmlspecialchars($p['position']); ?></td>
+                                        <td><strong><?php echo $week; ?></strong></td>
+                                        <?php foreach ($managers as $m): $c = $cells[$m['id']] ?? null; ?>
+                                            <td style="white-space: nowrap;">
+                                            <?php if (!$c): ?>
+                                                <span class="text-muted">—</span>
+                                            <?php else: ?>
+                                                <div class="small text-muted"><?php echo htmlspecialchars($c['player']); ?></div>
+                                                <?php if ($c['bye']): ?>
+                                                    <span class="text-muted">Bye</span>
+                                                <?php elseif ($c['points'] === null): ?>
+                                                    <span class="text-danger">—</span>
+                                                <?php else: ?>
+                                                    <span<?php echo $c['manual'] ? ' style="font-style:italic;"' : ''; ?>><?php echo number_format($c['points'], 1); ?></span>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
+                                            </td>
+                                        <?php endforeach; ?>
                                     </tr>
                                 <?php endforeach; ?>
                                 </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <th class="text-center">Total</th>
+                                        <?php foreach ($managers as $m): ?>
+                                            <th class="text-center"><?php echo number_format($weeklyGrid['totals'][$m['id']] ?? 0, 1); ?></th>
+                                        <?php endforeach; ?>
+                                    </tr>
+                                </tfoot>
                             </table>
+                            </div>
                         </div>
                     </div>
                 </div>

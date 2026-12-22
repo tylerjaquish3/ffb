@@ -105,6 +105,14 @@ function handle_scraped_matchups(array $matchups, int $year): int
         $projected1 = isset($team1['projected']) && $team1['projected'] !== null ? (float)$team1['projected'] : null;
         $projected2 = isset($team2['projected']) && $team2['projected'] !== null ? (float)$team2['projected'] : null;
 
+        // Postseason (week 15+): one row in playoff_matchups, no standings.
+        if (playoffRoundForWeek($year, $week) !== null) {
+            writePlayoffMatchup($year, $week, $manager1Id, $manager2Id, $score1, $score2);
+            echo 'Week ' . $week . ' (' . playoffRoundForWeek($year, $week) . '): manager ' . $manager1Id . ' (' . $score1 . ') vs manager ' . $manager2Id . ' (' . $score2 . ')<br>';
+            $written++;
+            continue;
+        }
+
         $winningManagerId = $score1 > $score2 ? $manager1Id : $manager2Id;
         $losingManagerId = $score1 > $score2 ? $manager2Id : $manager1Id;
 
@@ -305,6 +313,28 @@ function handle_scraped_rosters(array $players, int $year): int
             continue;
         }
 
+        // Postseason weeks go to playoff_rosters (keyed by round, no `stats`
+        // rows); regular season goes to rosters as before.
+        $playoffRound = playoffRoundForWeek($year, $week);
+        if ($playoffRound !== null) {
+            updateOrCreate('playoff_rosters', [
+                'manager' => $manager,
+                'year' => $year,
+                'week' => $week,
+                'player' => $playerName,
+                'position' => $position,
+            ], [
+                'round' => $playoffRound,
+                'team' => $team,
+                'roster_spot' => $rosterSpot,
+                'points' => $points,
+            ]);
+            echo htmlspecialchars($manager) . ' - ' . htmlspecialchars($playerName) . ' (' . htmlspecialchars($team) . ' - ' . htmlspecialchars($position) . ' - ' . htmlspecialchars($rosterSpot) . ') Points: ' . $points . ' [' . $playoffRound . ']<br>';
+            $written++;
+            $weeksByManager[$manager][$week] = true;
+            continue;
+        }
+
         // Insert player into rosters (same params/values shape as
         // handle_team_rosters()'s updateOrCreate() call).
         $rosterId = updateOrCreate('rosters', [
@@ -369,18 +399,8 @@ function handle_scraped_rosters(array $players, int $year): int
     foreach ($weeksByManager as $manager => $weeks) {
         foreach (array_keys($weeks) as $week) {
             $optimal = calculateOptimalForManager($manager, $year, $week);
-            $safeManager = str_replace("'", "''", $manager);
             $optimalVal = round($optimal, 2);
-
-            query("UPDATE regular_season_matchups
-                SET manager1_optimal = $optimalVal
-                WHERE manager1_id = (SELECT id FROM managers WHERE name = '$safeManager')
-                AND year = $year AND week_number = $week");
-
-            query("UPDATE regular_season_matchups
-                SET manager2_optimal = $optimalVal
-                WHERE manager2_id = (SELECT id FROM managers WHERE name = '$safeManager')
-                AND year = $year AND week_number = $week");
+            saveOptimalForWeek($manager, $year, $week, $optimalVal);
 
             echo 'Optimal for ' . htmlspecialchars($manager) . ' week ' . $week . ': ' . $optimalVal . '<br>';
         }

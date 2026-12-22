@@ -908,7 +908,7 @@ function lookupGameTime(?int $id) {
                     },
                     {
                         label: "<?php echo $versus; ?>",
-                        data: <?php echo isset($posPointsChart['points'][$versus]) ? json_encode($posPointsChart['points'][$versus]) : "0"; ?>,
+                        data: <?php echo $versus !== null && isset($posPointsChart['points'][$versus]) ? json_encode($posPointsChart['points'][$versus]) : "0"; ?>,
                         backgroundColor: '#2eb82e'
                     }
                 ]
@@ -945,7 +945,7 @@ function lookupGameTime(?int $id) {
                     },
                     {
                         label: "<?php echo $versus; ?>",
-                        data: <?php echo isset($gameTimeChart['points'][$versus]) ? json_encode($gameTimeChart['points'][$versus]) : "0"; ?>,
+                        data: <?php echo $versus !== null && isset($gameTimeChart['points'][$versus]) ? json_encode($gameTimeChart['points'][$versus]) : "0"; ?>,
                         backgroundColor: '#2eb82e'
                     }
                 ]

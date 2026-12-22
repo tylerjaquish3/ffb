@@ -326,6 +326,14 @@ function handle_team_matchups(int $yahooTeamId, object $data, array $selectedWee
                 $oppScore = (float)$matchup->{0}->teams->{1}->team[1]->team_points->total;
                 $oppProjected = (float)$matchup->{0}->teams->{1}->team[1]->team_projected_points->total;
         
+                // Postseason: single row in playoff_matchups, no standings
+                if (playoffRoundForWeek($year, $week) !== null) {
+                    if ($managerId < $oppId) {
+                        writePlayoffMatchup($year, $week, $managerId, $oppId, $managerScore, $oppScore);
+                    }
+                    continue;
+                }
+
                 // Check if this matchup already exists
                 $existingResult = query("SELECT id FROM regular_season_matchups 
                                        WHERE manager1_id = $managerId 
@@ -422,6 +430,24 @@ function handle_team_rosters(int $yahooId, int $week, object $data)
 
         echo $manager.' - '.$playerName.' ('.$team.' - '.$pos.' - '.$spot.')<br>';
         echo 'Points: '.$points.'<br>';
+        // Postseason weeks go to playoff_rosters (no `stats` rows)
+        $playoffRound = playoffRoundForWeek($year, $week);
+        if ($playoffRound !== null) {
+            updateOrCreate('playoff_rosters', [
+                'manager' => $manager,
+                'year' => $year,
+                'week' => $week,
+                'player' => $playerName,
+                'position' => $pos
+            ], [
+                'round' => $playoffRound,
+                'team' => $team,
+                'roster_spot' => $spot,
+                'points' => $points
+            ]);
+            continue;
+        }
+
         // Insert player into rosters
         $rosterId = updateOrCreate('rosters', [
             'manager' => $manager,
@@ -468,20 +494,8 @@ function handle_team_rosters(int $yahooId, int $week, object $data)
 
     // Calculate optimal lineup for this manager/week and persist to matchup row
     $optimal = calculateOptimalForManager($manager, $year, $week);
-    $safeManager = str_replace("'", "''", $manager);
     $optimalVal = round($optimal, 2);
-
-    // Update manager1_optimal on this manager's own matchup row
-    query("UPDATE regular_season_matchups
-        SET manager1_optimal = $optimalVal
-        WHERE manager1_id = (SELECT id FROM managers WHERE name = '$safeManager')
-        AND year = $year AND week_number = $week");
-
-    // Update manager2_optimal on the opponent's matchup row (where this manager is manager2)
-    query("UPDATE regular_season_matchups
-        SET manager2_optimal = $optimalVal
-        WHERE manager2_id = (SELECT id FROM managers WHERE name = '$safeManager')
-        AND year = $year AND week_number = $week");
+    saveOptimalForWeek($manager, $year, $week, $optimalVal);
 
     echo "Optimal for $manager week $week: $optimalVal<br>";
 }

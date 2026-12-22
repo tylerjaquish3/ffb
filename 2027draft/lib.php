@@ -14,11 +14,16 @@ const DRAFT_ORDER_GAME_TARGET = 200.0;
 const DRAFT_ORDER_GAME_PASSWORD = 'suntown';
 // The full NFL season, not just the FFB league's own regular season/playoff bracket —
 // a pool player keeps racking up real stats through week 18 even if their manager's
-// FFB team didn't make the league playoffs. Note: rosters only has weeks 1-14 synced
-// as of this writing; weeks 15-18 need an admin Yahoo sync (yahooApi.php) run for ALL
-// managers, not just playoff qualifiers, once those weeks are played.
+// FFB team didn't make the league playoffs. Note: weeks 1-14 come from rosters and
+// 15+ from playoff_rosters (see DRAFT_ORDER_ROSTER_SOURCE); weeks 16-18 still need a
+// sync for ALL managers, not just playoff qualifiers, once those weeks are played.
 const DRAFT_ORDER_GAME_WEEKS = 18;
 const DRAFT_ORDER_GAME_MAX_MOVES = 3;
+
+// Weeks 1-14 live in rosters, weeks 15+ (league playoffs) in playoff_rosters. The
+// two never overlap for a year, so the game reads both as one source. Only the
+// columns the game needs are exposed.
+const DRAFT_ORDER_ROSTER_SOURCE = "(SELECT year, week, player, points, team, game_time FROM rosters UNION ALL SELECT year, week, player, points, team, game_time FROM playoff_rosters)";
 
 function getManagers(SQLite3 $conn) {
     $managers = [];
@@ -128,7 +133,7 @@ function getPlayerPointsForWeekRange(SQLite3 $conn, $year, $player, $startWeek, 
 
     $sql = "
         SELECT COALESCE(SUM(r.points), 0) AS pts
-        FROM rosters r
+        FROM " . DRAFT_ORDER_ROSTER_SOURCE . " r
         WHERE r.year = :year
           AND r.week BETWEEN :start_week AND :end_week
           AND (
@@ -172,7 +177,7 @@ function getManagerSeasonPoints(SQLite3 $conn, $year, array $assignments) {
 // "MAX(week) FROM rosters" convention for "what week are we on"), or week 1 if the
 // season hasn't started scoring yet. Clamped to the last valid week.
 function getDefaultEffectiveWeek(SQLite3 $conn, $year) {
-    $stmt = $conn->prepare("SELECT MAX(week) AS max_week FROM rosters WHERE year = :year");
+    $stmt = $conn->prepare("SELECT MAX(week) AS max_week FROM " . DRAFT_ORDER_ROSTER_SOURCE . " WHERE year = :year");
     $stmt->bindValue(':year', $year, SQLITE3_INTEGER);
     $result = $stmt->execute();
     $row = $result->fetchArray(SQLITE3_ASSOC);
@@ -180,13 +185,13 @@ function getDefaultEffectiveWeek(SQLite3 $conn, $year) {
     return min($maxWeek + 1, DRAFT_ORDER_GAME_WEEKS);
 }
 
-// Current picks (not past/switched-away players) with no rosters row — even via
+// Players assigned in the most recent scored week with no rosters row — even via
 // player_aliases — for the most recent scored week in $year, and no manual
 // override already entered for that week. These are gaps a manager's pick
 // silently scores as 0 for unless the admin fills them in via Manual Point
 // Overrides. Returns [] if no week has been scored yet.
-function getPlayersNeedingOverride(SQLite3 $conn, $year, array $currentPicks) {
-    $stmt = $conn->prepare("SELECT MAX(week) AS max_week FROM rosters WHERE year = :year");
+function getPlayersNeedingOverride(SQLite3 $conn, $year, array $pickHistory) {
+    $stmt = $conn->prepare("SELECT MAX(week) AS max_week FROM " . DRAFT_ORDER_ROSTER_SOURCE . " WHERE year = :year");
     $stmt->bindValue(':year', $year, SQLITE3_INTEGER);
     $result = $stmt->execute();
     $row = $result->fetchArray(SQLITE3_ASSOC);
@@ -196,7 +201,7 @@ function getPlayersNeedingOverride(SQLite3 $conn, $year, array $currentPicks) {
     }
 
     $rosterStmt = $conn->prepare("
-        SELECT 1 FROM rosters r
+        SELECT 1 FROM " . DRAFT_ORDER_ROSTER_SOURCE . " r
         WHERE r.year = :year AND r.week = :week
           AND (
             r.player = :player
@@ -209,8 +214,19 @@ function getPlayersNeedingOverride(SQLite3 $conn, $year, array $currentPicks) {
     ");
     $manualStmt = $conn->prepare("SELECT 1 FROM draft_order_manual_points WHERE year = :year AND player = :player AND week = :week");
 
+    // Whoever each manager has assigned DURING $week — not their current pick, which
+    // may only take effect in a later week.
+    $weekPlayers = [];
+    foreach ($pickHistory as $assignments) {
+        $assigned = null;
+        foreach ($assignments as $a) {
+            if ($a['effective_week'] <= $week) $assigned = $a['player'];
+        }
+        if ($assigned !== null) $weekPlayers[] = $assigned;
+    }
+
     $needsOverride = [];
-    foreach (array_unique(array_filter($currentPicks)) as $player) {
+    foreach (array_unique($weekPlayers) as $player) {
         $rosterStmt->bindValue(':year', $year, SQLITE3_INTEGER);
         $rosterStmt->bindValue(':week', $week, SQLITE3_INTEGER);
         $rosterStmt->bindValue(':player', $player, SQLITE3_TEXT);
@@ -234,7 +250,7 @@ function getPlayersNeedingOverride(SQLite3 $conn, $year, array $currentPicks) {
 // data), used to compute each manager's on-pace "optimal" total alongside the
 // season-long target. 0 if the season hasn't started scoring yet.
 function getWeeksCompleted(SQLite3 $conn, $year) {
-    $stmt = $conn->prepare("SELECT MAX(week) AS max_week FROM rosters WHERE year = :year");
+    $stmt = $conn->prepare("SELECT MAX(week) AS max_week FROM " . DRAFT_ORDER_ROSTER_SOURCE . " WHERE year = :year");
     $stmt->bindValue(':year', $year, SQLITE3_INTEGER);
     $result = $stmt->execute();
     $row = $result->fetchArray(SQLITE3_ASSOC);
@@ -310,4 +326,76 @@ function getSummaryRows(SQLite3 $conn, $year) {
     unset($row);
 
     return $rows;
+}
+
+// Week-by-week grid for the audit table: weeks[week][manager_id] => ['player', 'points', 'bye', 'source']
+// plus per-manager totals. The player in a week is whoever was assigned then (history-aware).
+// A week is a bye when the player's NFL team has roster rows that week but none with a game time
+// (byes are synced with a null game_time). A manual override wins over roster data, mirroring
+// getPlayerPointsForWeekRange. points is null when there's no data and no override.
+function getWeeklyGrid(SQLite3 $conn, $year, array $managers, array $pickHistory, $throughWeek) {
+    $manual = getManualPoints($conn, $year);
+    $src = DRAFT_ORDER_ROSTER_SOURCE;
+    $namesStmt = $conn->prepare("SELECT player, alias_1, alias_2, alias_3 FROM player_aliases WHERE player = :p OR alias_1 = :p OR alias_2 = :p OR alias_3 = :p");
+    $rowsStmt = $conn->prepare("SELECT week, SUM(points) AS pts, MAX(team) AS team, SUM(game_time IS NOT NULL) AS games FROM $src WHERE year = :year AND player IN (:n0, :n1, :n2, :n3, :n4) GROUP BY week");
+    $teamStmt = $conn->prepare("SELECT team, SUM(game_time IS NOT NULL) AS games FROM $src WHERE year = :year AND week = :week AND team = :team GROUP BY team");
+
+    $cache = [];
+    $playerData = function ($player) use (&$cache, $conn, $year, $namesStmt, $rowsStmt) {
+        if (isset($cache[$player])) return $cache[$player];
+        $names = [$player];
+        $namesStmt->bindValue(':p', $player, SQLITE3_TEXT);
+        $r = $namesStmt->execute();
+        while ($a = $r->fetchArray(SQLITE3_ASSOC)) {
+            foreach ($a as $n) if ($n) $names[] = $n;
+        }
+        $names = array_values(array_unique($names));
+        $rowsStmt->bindValue(':year', $year, SQLITE3_INTEGER);
+        for ($i = 0; $i < 5; $i++) {
+            $rowsStmt->bindValue(":n$i", $names[$i] ?? $player, SQLITE3_TEXT);
+        }
+        $r = $rowsStmt->execute();
+        $weeks = [];
+        $team = null;
+        while ($a = $r->fetchArray(SQLITE3_ASSOC)) {
+            $weeks[(int)$a['week']] = $a;
+            if ($a['team']) $team = $a['team'];
+        }
+        return $cache[$player] = ['weeks' => $weeks, 'team' => $team];
+    };
+
+    $grid = [];
+    $totals = [];
+    for ($week = 1; $week <= $throughWeek; $week++) {
+        foreach ($managers as $m) {
+            $assigned = null;
+            foreach ($pickHistory[$m['id']] ?? [] as $a) {
+                if ($a['effective_week'] <= $week) $assigned = $a['player'];
+            }
+            if ($assigned === null) { $grid[$week][$m['id']] = null; continue; }
+
+            $cell = ['player' => $assigned, 'points' => null, 'bye' => false, 'manual' => false];
+            if (isset($manual[$assigned][$week])) {
+                $cell['points'] = $manual[$assigned][$week];
+                $cell['manual'] = true;
+            } else {
+                $d = $playerData($assigned);
+                if (isset($d['weeks'][$week])) {
+                    $row = $d['weeks'][$week];
+                    if ((int)$row['games'] === 0) $cell['bye'] = true;
+                    else $cell['points'] = (float)$row['pts'];
+                } elseif ($d['team']) {
+                    // Not on any roster this week (waivers): still a bye if his team had no game.
+                    $teamStmt->bindValue(':year', $year, SQLITE3_INTEGER);
+                    $teamStmt->bindValue(':week', $week, SQLITE3_INTEGER);
+                    $teamStmt->bindValue(':team', $d['team'], SQLITE3_TEXT);
+                    $t = $teamStmt->execute()->fetchArray(SQLITE3_ASSOC);
+                    if ($t && (int)$t['games'] === 0) $cell['bye'] = true;
+                }
+            }
+            $totals[$m['id']] = ($totals[$m['id']] ?? 0.0) + ($cell['points'] ?? 0.0);
+            $grid[$week][$m['id']] = $cell;
+        }
+    }
+    return ['weeks' => $grid, 'totals' => $totals];
 }

@@ -330,7 +330,86 @@ function updateOrCreate(string $table, array $params, array $values)
  * lookupManager()/getSeasonLeagueId(). Behavior is unchanged from the
  * original.
  */
+/**
+ * First playoff week for a season (15 since 2021, 14 before).
+ */
+function playoffStartWeek($year) {
+    return ((int)$year >= 2021) ? 15 : 14;
+}
+
+/**
+ * Playoff round name for a week (Quarterfinal / Semifinal / Final), or null
+ * if the week is regular season.
+ */
+function playoffRoundForWeek($year, $week) {
+    $offset = (int)$week - playoffStartWeek($year);
+    if ($offset < 0) return null;
+    $rounds = ['Quarterfinal', 'Semifinal', 'Final'];
+    return $rounds[min($offset, count($rounds) - 1)];
+}
+
+/**
+ * Write a postseason matchup to playoff_matchups (one row per matchup, unlike
+ * regular_season_matchups). Seeds come from the final regular-season
+ * standings. An existing row for the same round/pair (either orientation) is
+ * updated in place.
+ */
+function writePlayoffMatchup($year, $week, $manager1Id, $manager2Id, $score1, $score2) {
+    $round = playoffRoundForWeek($year, $week);
+    $lastRegWeek = playoffStartWeek($year) - 1;
+
+    $seeds = [];
+    foreach ([$manager1Id, $manager2Id] as $id) {
+        $r = fetch_array(query("SELECT rank FROM standings WHERE year = $year AND week = $lastRegWeek AND manager_id = " . (int)$id));
+        $seeds[$id] = $r ? (int)$r['rank'] : 0;
+    }
+
+    $existing = fetch_array(query("SELECT id, manager1_id FROM playoff_matchups
+        WHERE year = $year AND round = '$round'
+        AND ((manager1_id = $manager1Id AND manager2_id = $manager2Id) OR (manager1_id = $manager2Id AND manager2_id = $manager1Id))"));
+
+    if ($existing) {
+        // Keep the stored orientation; write scores to the matching sides.
+        [$a, $b] = ((int)$existing['manager1_id'] === (int)$manager1Id) ? [$score1, $score2] : [$score2, $score1];
+        query("UPDATE playoff_matchups SET manager1_score = $a, manager2_score = $b WHERE id = " . (int)$existing['id']);
+    } else {
+        query("INSERT INTO playoff_matchups (year, round, manager1_id, manager2_id, manager1_seed, manager2_seed, manager1_score, manager2_score)
+            VALUES ($year, '$round', $manager1Id, $manager2Id, {$seeds[$manager1Id]}, {$seeds[$manager2Id]}, $score1, $score2)");
+    }
+}
+
+/**
+ * Persist a manager's optimal lineup score for a week: onto both sides of
+ * regular_season_matchups in the regular season, or onto the single
+ * playoff_matchups row in the postseason.
+ */
+function saveOptimalForWeek($managerName, $year, $week, $optimalVal) {
+    $safeManager = str_replace("'", "''", $managerName);
+    $managerSql = "(SELECT id FROM managers WHERE name = '$safeManager')";
+
+    if (playoffRoundForWeek($year, $week) !== null) {
+        $round = playoffRoundForWeek($year, $week);
+        query("UPDATE playoff_matchups SET manager1_optimal = $optimalVal
+            WHERE manager1_id = $managerSql AND year = $year AND round = '$round'");
+        query("UPDATE playoff_matchups SET manager2_optimal = $optimalVal
+            WHERE manager2_id = $managerSql AND year = $year AND round = '$round'");
+        return;
+    }
+
+    query("UPDATE regular_season_matchups SET manager1_optimal = $optimalVal
+        WHERE manager1_id = $managerSql AND year = $year AND week_number = $week");
+    query("UPDATE regular_season_matchups SET manager2_optimal = $optimalVal
+        WHERE manager2_id = $managerSql AND year = $year AND week_number = $week");
+}
+
 function updateStandingsForWeek($year, $week) {
+
+    // Standings only cover the regular season (playoffs start week 15 since
+    // 2021, week 14 before that) — never add postseason weeks to them.
+    if ((int)$week >= playoffStartWeek($year)) {
+        echo " [Week $week is postseason, skipping standings]";
+        return;
+    }
 
     // Delete existing standings for this week to recalculate
     $deleteResult = query("DELETE FROM standings WHERE year = $year AND week = $week");
@@ -516,7 +595,7 @@ function calculateOptimalForManager(string $managerName, int $year, int $week): 
     // Bench players are included so the algorithm can determine the true optimal starting lineup
     $safeManager = str_replace("'", "''", $managerName);
     $roster = [];
-    $result = query("SELECT position, points FROM rosters WHERE manager = '$safeManager' AND year = $year AND week = $week AND roster_spot NOT IN ('IR', 'N/A') ORDER BY points DESC");
+    $result = query("SELECT position, points FROM " . (playoffRoundForWeek($year, $week) !== null ? 'playoff_rosters' : 'rosters') . " WHERE manager = '$safeManager' AND year = $year AND week = $week AND roster_spot NOT IN ('IR', 'N/A') ORDER BY points DESC");
     while ($row = fetch_array($result)) {
         $roster[] = ['pos' => $row['position'], 'points' => (float)$row['points']];
     }

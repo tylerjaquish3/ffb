@@ -167,6 +167,31 @@ sort($allTimeManagerNames);
                             <h4>Players by Manager</h4>
                         </div>
                         <div class="card-body" style="direction: ltr;">
+                            <div class="row" style="margin-bottom: 12px;">
+                                <?php foreach ([1, 2] as $i) { ?>
+                                <div class="col-sm-6">
+                                    <div style="display: flex; gap: 8px;">
+                                        <select class="form-control pbm-mode" id="pbm-mode-<?php echo $i; ?>" style="max-width: 150px;">
+                                            <option value="owned">Owned by</option>
+                                            <option value="not">Not owned by</option>
+                                        </select>
+                                        <select class="form-control pbm-manager" id="pbm-manager-<?php echo $i; ?>">
+                                            <option value="">Any manager</option>
+                                            <?php
+                                            $pbmNames = [];
+                                            $pbmRes = query("SELECT DISTINCT manager FROM rosters ORDER BY manager");
+                                            while ($pbmRow = fetch_array($pbmRes)) {
+                                                $pbmNames[] = $pbmRow['manager'];
+                                            }
+                                            foreach ($pbmNames as $pbmName) {
+                                                echo '<option value="'.htmlspecialchars($pbmName).'">'.htmlspecialchars($pbmName).'</option>';
+                                            }
+                                            ?>
+                                        </select>
+                                    </div>
+                                </div>
+                                <?php } ?>
+                            </div>
                             <div class="row">
                                 <div class="col-sm-12">
                                     <table class="table table-striped nowrap" id="datatable-players-by-manager">
@@ -557,10 +582,25 @@ sort($allTimeManagerNames);
         }
 
 
-        $('#datatable-players-by-manager').DataTable({
+        var pbmTable = $('#datatable-players-by-manager').DataTable({
             pageLength: 25,
             order: [[2, "desc"]]
         });
+
+        // Owned by / Not owned by filters (columns 3 = Owned By, 4 = Not Owned By)
+        $.fn.dataTable.ext.search.push(function(settings, data) {
+            if (settings.nTable.id !== 'datatable-players-by-manager') return true;
+            var owned = data[3] ? data[3].split(', ') : [];
+            var notOwned = data[4] ? data[4].split(', ') : [];
+            for (var i = 1; i <= 2; i++) {
+                var m = $('#pbm-manager-' + i).val();
+                if (!m) continue;
+                var list = $('#pbm-mode-' + i).val() === 'owned' ? owned : notOwned;
+                if (list.indexOf(m) === -1) return false;
+            }
+            return true;
+        });
+        $('.pbm-manager, .pbm-mode').on('change', function() { pbmTable.draw(); });
 
         let playerFilter = <?php echo isset($_GET['player']) ? "'".$_GET['player']."'" : 'null'; ?>;
 

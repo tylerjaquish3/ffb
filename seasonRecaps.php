@@ -151,11 +151,11 @@ foreach ($seasonNumbers as $standings) {
                                             $matchup['score'] = $matchup['score1'] . ' - ' . $matchup['score2'];
 
                                             if ($matchup['winner'] == 'm1') {
-                                                $matchup['manager1disp'] = '<span class="badge badge-primary">'.$matchup['manager1'].'</span>';
-                                                $matchup['manager2disp'] = '<span class="badge badge-secondary">'.$matchup['manager2'].'</span>';
+                                                $matchup['manager1disp'] = '<span class="seed">'.$matchup['m1seed'].'</span><span class="badge badge-primary">'.$matchup['manager1'].'</span>';
+                                                $matchup['manager2disp'] = '<span class="seed">'.$matchup['m2seed'].'</span><span class="badge badge-secondary">'.$matchup['manager2'].'</span>';
                                             } else {
-                                                $matchup['manager1disp'] = '<span class="badge badge-secondary">'.$matchup['manager1'].'</span>';
-                                                $matchup['manager2disp'] = '<span class="badge badge-primary">'.$matchup['manager2'].'</span>';
+                                                $matchup['manager1disp'] = '<span class="seed">'.$matchup['m1seed'].'</span><span class="badge badge-secondary">'.$matchup['manager1'].'</span>';
+                                                $matchup['manager2disp'] = '<span class="seed">'.$matchup['m2seed'].'</span><span class="badge badge-primary">'.$matchup['manager2'].'</span>';
                                             }
                                             if ($matchup['round'] == 'Quarterfinal') {
                                                 if ($firstQ) {
@@ -214,7 +214,7 @@ foreach ($seasonNumbers as $standings) {
                                                 <td class="final"></td>
                                             </tr>
                                             <tr>
-                                                <td class="quarter top"><?php echo '<span class="seed">' . $q1['m1seed'] . '</span>'.$q1['manager1disp']; ?><br />
+                                                <td class="quarter top"><?php echo $q1['manager1disp']; ?><br />
                                                     <?php echo explode(' - ',$q1['score'])[0]; ?>
                                                 </td>
                                                 <td class="semi bottom"><?php echo $s1['manager2disp']; ?><br />
@@ -223,7 +223,7 @@ foreach ($seasonNumbers as $standings) {
                                                 <td class="final"></td>
                                             </tr>
                                             <tr>
-                                                <td class="quarter bottom"><?php echo '<span class="seed">' . $q1['m2seed'] . '</span>'.$q1['manager2disp']; ?><br />
+                                                <td class="quarter bottom"><?php echo $q1['manager2disp']; ?><br />
                                                     <?php echo explode(' - ',$q1['score'])[1]; ?>
                                                 </td>
                                                 <td class="semi"></td>
@@ -232,7 +232,7 @@ foreach ($seasonNumbers as $standings) {
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td class="quarter top"><?php echo '<span class="seed">' . $q2['m1seed'] . '</span>'.$q2['manager1disp']; ?><br />
+                                                <td class="quarter top"><?php echo $q2['manager1disp']; ?><br />
                                                     <?php echo explode(' - ',$q2['score'])[0]; ?>
                                                 </td>
                                                 <td class="semi"></td>
@@ -241,7 +241,7 @@ foreach ($seasonNumbers as $standings) {
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td class="quarter bottom"><?php echo '<span class="seed">' . $q2['m2seed'] . '</span>'.$q2['manager2disp']; ?><br />
+                                                <td class="quarter bottom"><?php echo $q2['manager2disp']; ?><br />
                                                     <?php echo explode(' - ',$q2['score'])[1]; ?>
                                                 </td>
                                                 <td class="semi top"><?php echo $s2['manager1disp']; ?><br />

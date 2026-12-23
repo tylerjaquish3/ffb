@@ -118,7 +118,7 @@ if (isset($_GET['id'])) {
                         </div>
                         <div class="card-body">
                             <div class="card-block">
-                                <canvas id="finishesChart" class="height-400"></canvas>
+                                <div style="position: relative; height: 400px; width: 100%;"><canvas id="finishesChart"></canvas></div>
                                 <br />
                                 <div style="overflow-x: auto; width: 100%;">
                                 <table class="table table-striped nowrap" id="datatable-seasons">
@@ -1425,6 +1425,7 @@ if (isset($_GET['id'])) {
                 }]
             },
             options: {
+                maintainAspectRatio: false,
                 scales: {
                     y: {
                         reverse: true,

@@ -78,9 +78,11 @@ $newsletterDate = null;
 $newsletterHeadline = null;
 $heroImage = null;
 
-$recapQuery = query("SELECT recap, preview, headline, hero_image, created_at FROM newsletters WHERE year = $selectedSeason AND week = $selectedWeek");
+$recapQuery = query("SELECT recap, preview, headline, hero_image, created_at, published FROM newsletters WHERE year = $selectedSeason AND week = $selectedWeek");
 $recapRow = fetch_array($recapQuery);
-if ($recapRow) {
+// Only render newsletter content once it has been explicitly published in the admin
+$contentAvailable = !empty($recapRow) && !empty($recapRow['published']);
+if ($contentAvailable) {
     $newsletterHeadline = !empty($recapRow['headline']) ? $recapRow['headline'] : null;
     $heroImage = !empty($recapRow['hero_image']) ? $recapRow['hero_image'] : null;
     if (!empty($recapRow['recap'])) {
@@ -257,22 +259,29 @@ include_once 'version.php';
 <!-- PAGE BODY -->
 <div class="newspaper-page">
 
-    <?php if ($heroImage): ?>
+    <?php if ($contentAvailable && $heroImage): ?>
         <div class="hero-image-wrapper">
             <img src="<?php echo htmlspecialchars($heroImage); ?>" alt="">
         </div>
     <?php endif; ?>
-    <?php if ($newsletterHeadline): ?>
+    <?php if ($contentAvailable && $newsletterHeadline): ?>
         <h1 class="newsletter-headline"><?php echo htmlspecialchars($newsletterHeadline); ?></h1>
     <?php endif; ?>
 
     <!-- RECAP (above matchups) -->
+    <?php if (!$contentAvailable): ?>
+        <div class="section-label"><span>Newsletter</span></div>
+        <div class="not-available">
+            The newsletter for Week <?php echo $selectedWeek; ?> of the <?php echo $selectedSeason; ?> season is not yet available.
+        </div>
+    <?php else: ?>
     <div class="section-label accent-label"><span><?php echo $recapLabel; ?></span></div>
     <div class="article-full">
         <div class="article-headline"><?php echo $recapLabel; ?></div>
         <div class="article-byline">By the Weekly Sun News Editorial Staff &middot; <?php echo $selectedSeason; ?></div>
         <div class="article-body has-dropcap"><?php echo nl2br($recapContent); ?></div>
     </div>
+    <?php endif; ?>
 
     <!-- SCHEDULE -->
     <div class="section-label accent-label"><span><?php echo $playoffRound; ?> Matchups &mdash; Week <?php echo $selectedWeek; ?></span></div>
@@ -333,12 +342,14 @@ include_once 'version.php';
     </div>
 
     <!-- PREVIEW (below matchups) -->
+    <?php if ($contentAvailable): ?>
     <div class="section-label accent-label"><span><?php echo $playoffRound; ?> Preview</span></div>
     <div class="article-full">
         <div class="article-headline"><?php echo $playoffRound; ?> Preview</div>
         <div class="article-byline">What to Watch &middot; <?php echo $selectedSeason; ?></div>
         <div class="article-body has-dropcap"><?php echo nl2br($previewContent); ?></div>
     </div>
+    <?php endif; ?>
 
     <!-- TOP PERFORMERS + RECORD AGAINST EVERYONE -->
     <div class="section-label"><span>Season Leaders &amp; Standings</span></div>

@@ -107,6 +107,12 @@ function handle_scraped_matchups(array $matchups, int $year): int
 
         // Postseason (week 15+): one row in playoff_matchups, no standings.
         if (playoffRoundForWeek($year, $week) !== null) {
+            // Skip consolation games: only teams still in the bracket count.
+            $field = playoffFieldForWeek($year, $week);
+            if ($field !== null && (!in_array($manager1Id, $field) || !in_array($manager2Id, $field))) {
+                echo 'Week ' . $week . ': skipping non-bracket matchup (manager ' . $manager1Id . ' vs ' . $manager2Id . ').<br>';
+                continue;
+            }
             writePlayoffMatchup($year, $week, $manager1Id, $manager2Id, $score1, $score2);
             echo 'Week ' . $week . ' (' . playoffRoundForWeek($year, $week) . '): manager ' . $manager1Id . ' (' . $score1 . ') vs manager ' . $manager2Id . ' (' . $score2 . ')<br>';
             $written++;
@@ -317,6 +323,10 @@ function handle_scraped_rosters(array $players, int $year): int
         // rows); regular season goes to rosters as before.
         $playoffRound = playoffRoundForWeek($year, $week);
         if ($playoffRound !== null) {
+            $field = playoffFieldForWeek($year, $week);
+            if ($field !== null && !in_array((int)$managerId, $field)) {
+                continue; // consolation bracket team
+            }
             updateOrCreate('playoff_rosters', [
                 'manager' => $manager,
                 'year' => $year,

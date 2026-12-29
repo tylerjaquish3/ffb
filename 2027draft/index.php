@@ -37,6 +37,16 @@ $availablePlayers = array_values(array_filter($pool, function ($p) use ($ineligi
     return !isset($ineligible[$p['player']]) && !isset($pickedPlayers[$p['player']]);
 }));
 
+// Override dropdown: only players ever assigned to a manager (including ones
+// since dropped, which are the ones that actually need overrides).
+$assignedEver = [];
+foreach ($pickHistory as $assignments) {
+    foreach ($assignments as $a) $assignedEver[$a['player']] = true;
+}
+$overridePlayers = array_values(array_filter($pool, function ($p) use ($assignedEver) {
+    return isset($assignedEver[$p['player']]);
+}));
+
 $ordinals = ['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th'];
 ?>
 
@@ -321,7 +331,7 @@ $ordinals = ['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th'];
                                     <div class="form-group mb-0">
                                         <label class="small text-muted mb-1">Player</label>
                                         <select id="manual-points-player" class="form-control" style="max-width:260px;">
-                                            <?php foreach ($pool as $p): ?>
+                                            <?php foreach ($overridePlayers as $p): ?>
                                                 <option value="<?php echo htmlspecialchars($p['player']); ?>"><?php echo htmlspecialchars($p['player'] . ' (' . $p['position'] . ')'); ?></option>
                                             <?php endforeach; ?>
                                         </select>

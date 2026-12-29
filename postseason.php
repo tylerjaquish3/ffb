@@ -102,7 +102,11 @@ include 'sidebar.php';
                                 </thead>
                                 <tbody>
                                     <?php
-                                    foreach ($postseasonMatchups as $matchup) { ?>
+                                    foreach ($postseasonMatchups as $matchup) {
+                                        $roundOffset = ['Quarterfinal' => 0, 'Semifinal' => 1, 'Final' => 2][$matchup['round']] ?? 0;
+                                        $playoffWeek = (((int)$matchup['year'] >= 2021) ? 15 : 14) + $roundOffset;
+                                        $rosterLink = '/rosters.php?year=' . $matchup['year'] . '&week=' . $playoffWeek . '&manager=';
+                                    ?>
                                         <tr>
                                             <td><?php echo $matchup['year']; ?></td>
                                             <td><?php echo $matchup['round']; ?></td>
@@ -117,8 +121,8 @@ include 'sidebar.php';
                                             } else {
                                                 echo '<td><span class="badge badge-secondary">' . $matchup['manager2'] . '<span class="seed">' . $matchup['m2seed'] . '</span></span></td>';
                                             } ?>
-                                            <td><?php echo $matchup['score1']; ?></td>
-                                            <td><?php echo $matchup['score2']; ?></td>
+                                            <td><a href="<?php echo $rosterLink . urlencode($matchup['manager1']); ?>"><?php echo $matchup['score1']; ?></a></td>
+                                            <td><a href="<?php echo $rosterLink . urlencode($matchup['manager2']); ?>"><?php echo $matchup['score2']; ?></a></td>
                                             <td><?php echo round($matchup['margin'], 2); ?></td>
                                             <td><?php echo $matchup['combined']; ?></td>
                                             <td><?php echo $matchup['sort']; ?></td>

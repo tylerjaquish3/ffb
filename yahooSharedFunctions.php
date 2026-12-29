@@ -349,6 +349,42 @@ function playoffRoundForWeek($year, $week) {
 }
 
 /**
+ * Manager ids still alive in the championship bracket for a postseason week,
+ * or null if it can't be determined (regular season, or the prior round isn't
+ * in playoff_matchups yet). Yahoo's scoreboard also lists consolation games
+ * in playoff weeks, so the scraper uses this to ignore them.
+ *
+ * Quarterfinal: seeds 3-6 (seeds 1-2 have a bye). Semifinal: seeds 1-2 plus
+ * quarterfinal winners. Final: semifinal winners.
+ */
+function playoffFieldForWeek($year, $week) {
+    $round = playoffRoundForWeek($year, $week);
+    if ($round === null) return null;
+    $year = (int)$year;
+    $lastRegWeek = playoffStartWeek($year) - 1;
+
+    if ($round === 'Quarterfinal') {
+        $res = query("SELECT manager_id FROM standings WHERE year = $year AND week = $lastRegWeek AND rank BETWEEN 3 AND 6");
+        $ids = [];
+        while ($r = fetch_array($res)) $ids[] = (int)$r['manager_id'];
+        return count($ids) === 4 ? $ids : null;
+    }
+
+    $prevRound = ($round === 'Semifinal') ? 'Quarterfinal' : 'Semifinal';
+    $res = query("SELECT * FROM playoff_matchups WHERE year = $year AND round = '$prevRound'");
+    $ids = [];
+    while ($r = fetch_array($res)) {
+        $ids[] = ((float)$r['manager1_score'] >= (float)$r['manager2_score']) ? (int)$r['manager1_id'] : (int)$r['manager2_id'];
+    }
+    if (!$ids) return null;
+    if ($round === 'Semifinal') {
+        $res = query("SELECT manager_id FROM standings WHERE year = $year AND week = $lastRegWeek AND rank <= 2");
+        while ($r = fetch_array($res)) $ids[] = (int)$r['manager_id'];
+    }
+    return $ids;
+}
+
+/**
  * Write a postseason matchup to playoff_matchups (one row per matchup, unlike
  * regular_season_matchups). Seeds come from the final regular-season
  * standings. An existing row for the same round/pair (either orientation) is

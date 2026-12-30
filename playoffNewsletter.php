@@ -34,6 +34,17 @@ if (!isset($_GET['week'])) {
 
     if ($weekRow && $weekRow['maxWeek']) {
         $selectedWeek = $weekRow['maxWeek'] + 1;
+        // Rosters stop at the end of the regular season, so playoff rounds already
+        // played (scored rows in playoff_matchups) advance the default to the next round.
+        $firstPlayoffWeek = ($selectedSeason >= 2021) ? 15 : 14;
+        $roundOffsets = ['Quarterfinal' => 0, 'Semifinal' => 1, 'Final' => 2];
+        $playedResult = query("SELECT DISTINCT round FROM playoff_matchups WHERE year = " . (int)$selectedSeason . " AND manager1_score IS NOT NULL AND manager1_score > 0");
+        while ($playedRow = fetch_array($playedResult)) {
+            if (isset($roundOffsets[$playedRow['round']])) {
+                $selectedWeek = max($selectedWeek, $firstPlayoffWeek + $roundOffsets[$playedRow['round']] + 1);
+            }
+        }
+        $selectedWeek = min($selectedWeek, $firstPlayoffWeek + 2);
     } else {
         $selectedWeek = 1;
     }

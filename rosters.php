@@ -756,17 +756,17 @@ function lookupGameTime(?int $id) {
                                         <thead>
                                             <th>Week</th>
                                             <?php 
+                                            // slot count per position = max seen in any week, so a week with an empty slot doesn't shift columns
                                             $positionCounts = [];
                                             foreach ($ordered as $week => $positions) {
-                                                if ($week == 2) {
-                                                    break;
-                                                }
                                                 foreach ($positions as $position => $players) {
-                                                    $count = count($players);
-                                                    foreach ($players as $player) {
-                                                        echo '<th>'.$position.'</th>';
-                                                    }
-                                                    $positionCounts[$position] = $count;
+                                                    $positionCounts[$position] = max($positionCounts[$position] ?? 0, count($players));
+                                                }
+                                            }
+                                            $positionCounts = array_replace(array_intersect_key(array_flip($posOrder), $positionCounts), $positionCounts);
+                                            foreach ($positionCounts as $position => $count) {
+                                                for ($i = 0; $i < $count; $i++) {
+                                                    echo '<th>'.$position.'</th>';
                                                 }
                                             } ?>
                                         </thead>
@@ -776,8 +776,8 @@ function lookupGameTime(?int $id) {
                                                 echo '<tr>';
                                                 echo '<td>'.$week.'</td>';
 
-                                                foreach ($positions as $position => $players) {
-                                                    
+                                                foreach ($positionCounts as $position => $slotCount) {
+                                                    $players = $positions[$position] ?? [];
                                                     foreach ($players as $player) {
                                                         // Debug: check if player or points is not a string/number
                                                         if (!is_scalar($player['player']) || !is_scalar($player['points'])) {
@@ -790,11 +790,9 @@ function lookupGameTime(?int $id) {
                                                                 $player['points'].' pts</td>';
                                                         }
                                                     }
-                                                    // if any positions were blank, put in an empty cell
-                                                    if (count($players) <= $positionCounts[$position]) {
-                                                        for ($i = 0; $i < $positionCounts[$position] - count($players); $i++) {
-                                                            echo '<td data-order="0"></td>';
-                                                        }
+                                                    // empty slot (e.g. position benched that week)
+                                                    for ($i = count($players); $i < $slotCount; $i++) {
+                                                        echo '<td data-order="0"><span class="text-muted">(Empty)</span></td>';
                                                     }
                                                 }
                                                 echo '</tr>';
